@@ -1,0 +1,66 @@
+/* Brand colour sampled from the supplied Annique Rooibos logo. */
+:root { --brand: #af453b; --line: #d8d3d6; }
+* { box-sizing: border-box; min-width: 0; }
+body { margin: 0; font: 16px/1.4 system-ui, sans-serif; color: #1d1b1c; background: #f6f4f5; padding-bottom: 80px; }
+header { background: var(--brand); color: #fff; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; display: flex; gap: 10px; align-items: center; }
+header h1 { font-size: 1.2rem; margin: 0; } header img { height: 28px; flex: none; }
+@media (max-width: 420px) { header { gap: 6px; padding-left: 8px; padding-right: 8px; } header h1 { font-size: 1rem; } #helpbtns button { font-size: .85rem; padding: 6px 8px; } }
+nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); z-index: 2; }
+nav button { flex: 1; border: 0; background: none; border-radius: 0; }
+nav button[aria-current] { color: var(--brand); font-weight: 700; border-top: 3px solid var(--brand); }
+main { padding: 16px; max-width: 760px; margin: auto; }
+h2 { font-size: 1.05rem; margin: 18px 0 8px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+main > button { margin-bottom: 8px; }
+.row { display: flex; gap: 8px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.tag { border: 1px solid currentColor; border-radius: 10px; padding: 0 8px; font-size: .8rem; }
+.warn { color: #8a4b00; } .ok { color: #1d6b35; } .muted { color: #6b6568; font-size: .85rem; }
+button, input, select, textarea { font: inherit; color: inherit; padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+button { cursor: pointer; min-height: 44px; }
+.primary { background: var(--brand); color: #fff; border-color: var(--brand); }
+label { display: block; margin-bottom: 8px; font-size: .9rem; }
+label > input:not([type=checkbox]), label > select { display: block; width: 100%; }
+[data-stock] form { justify-content: flex-start; margin-top: 8px; } [data-stock] input { width: 9em; flex: 1 1 7em; } [data-stock] label { margin: 0; } summary { padding: 8px 0; cursor: pointer; }
+.lines label { flex: 1 1 70px; } .lines label.wide { flex: 3 1 160px; }
+table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 4px; border-bottom: 1px solid var(--line); vertical-align: top; } .n { text-align: right; }
+#msg { position: fixed; bottom: 90px; left: 16px; right: 16px; background: #1d1b1c; color: #fff; padding: 10px; border-radius: 6px; z-index: 3; }
+#msg:empty { display: none; }
+#print { display: none; }
+[hidden] { display: none !important; }
+input[data-find] { width: 100%; margin-bottom: 8px; }
+header { position: sticky; top: 0; z-index: 2; }
+#helpbtns { margin-left: auto; display: flex; gap: 6px; } #helpbtns button { color: var(--brand); font-weight: 700; white-space: nowrap; padding: 6px 10px; } header h1 { flex: 1; overflow-wrap: anywhere; }
+#helpbtns [data-tip]::after { left: auto; right: 0; }
+dialog { width: min(760px, 100% - 16px); height: 90vh; height: 90dvh; border: 1px solid var(--line); border-radius: 8px; padding: 0 16px 16px; }
+dialog section { scroll-margin-top: 70px; } dialog h1 { font-size: 1.3rem; }
+.helpbar { position: sticky; top: 0; background: #fff; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.helpbar select { flex: 1 1 140px; }
+.paper { padding: 12px 0; font-size: .85rem; } .paper img { max-width: 160px; height: auto; display: block; margin-bottom: 8px; }
+.pv { display: flex; gap: 6px; } .pv span:first-child { flex: 1; overflow-wrap: anywhere; } .pv .n { min-width: 4.5em; white-space: nowrap; }
+.pv.b { font-weight: 700; } .pv.big { font-size: 1.25rem; } .pv.rule { border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+img.proof { display: block; max-width: 100%; margin: 10px auto; }
+a { color: var(--brand); display: inline-block; padding: 10px 0; }
+figure { margin: 10px 0; text-align: center; } figure img { max-width: min(300px, 100%); border: 1px solid var(--line); border-radius: 8px; } figcaption { font-size: .85rem; color: #6b6568; }
+@media (min-width: 700px) {
+  body { padding: 0 0 0 150px; }
+  nav { top: 0; right: auto; width: 150px; flex-direction: column; justify-content: flex-start; border-right: 1px solid var(--line); }
+  nav button { flex: 0; text-align: left; }
+  nav button[aria-current] { border-top: 0; border-left: 3px solid var(--brand); }
+}
+@media (hover: hover) {
+  [data-tip] { position: relative; }
+  [data-tip]::after { content: attr(data-tip); position: absolute; left: 0; top: 105%; width: max-content; max-width: 240px; background: #1d1b1c; color: #fff; font-size: .8rem; font-weight: 400; text-align: left; padding: 5px 8px; border-radius: 4px; opacity: 0; visibility: hidden; pointer-events: none; z-index: 4; }
+  [data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; visibility: visible; transition: opacity 0s .4s, visibility 0s .4s; }
+  nav [data-tip]::after { left: 100%; top: 0; }
+}
+@media print {
+  @page { size: A4; margin: 15mm; }
+  body { background: #fff; padding: 0; font-size: 11pt; }
+  header, nav, main, dialog, #msg { display: none !important; }
+  #print { display: block; }
+  #print img { max-height: 25mm; max-width: 70mm; }
+  #print figure { break-inside: avoid; } #print figure img { max-height: 105mm; }
+  #print h2, #print tr, #print li { break-inside: avoid; } #print h2 { break-after: avoid; }
+  .bank { border: 2px solid var(--brand); padding: 10px; margin-top: 16px; }
+  .due { font-size: 18pt; font-weight: 700; }
+}
