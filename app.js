@@ -1,4 +1,4 @@
-const VERSION = '30 Nov 2026 (17)';
+const VERSION = '30 Nov 2026 (18)';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -103,7 +103,7 @@ const screens = {
     return [id ? 'Edit ' + o.no : 'New order', `<form data-form="order" data-id="${esc(id)}">
       <label>Client<select name="clientId">${options(byName('client'), o.clientId, 'New client…')}</select></label>
       ${byName('product').length ? '' : `<div class="card warn">No products on this device yet, so the product list is empty.${listError ? ' Download failed: ' + esc(listError) + '.' : ''} ${btn('Download price list', 'getlist', 'Needs internet')}</div>`}
-      ${o.clientId ? '' : field('New client name', 'newClient') + field('New client phone', 'phone', '', 'tel')}
+      ${o.clientId ? '' : field('New client name', 'newClient') + field('New client phone', 'phone', '', 'tel') + field('New client email', 'email', '', 'email')}
       ${field('Order date', 'date', o.date, 'date', 'required')}
       ${field('Promised delivery date (optional)', 'due', o.due, 'date')}
       <label>Supply<select name="mode" ${lock}><option value="bulk">Bulk: comes to you, you deliver</option><option value="drop" ${o.mode === 'drop' ? 'selected' : ''}>Dropship: supplier delivers to client</option></select></label>
@@ -186,7 +186,7 @@ const screens = {
       <form data-form="opening" data-id="${esc(p.id)}" class="row"><label>Opening stock<input name="qty" type="number" min="0" step="1" required value="${open ? open.qty : ''}"></label><button data-tip="Count when you started using the app. Saving again replaces it">Save opening</button></form>
       <form data-form="adjust" data-id="${esc(p.id)}" class="row"><select name="kind" aria-label="Type of adjustment"><option value="add">Add</option><option value="remove">Remove</option><option value="count">Counted on shelf</option></select>
       <input name="qty" type="number" min="0" step="1" required placeholder="Quantity" aria-label="Quantity">
-      <select name="reason" aria-label="Reason">${['Stock count', 'Damaged', 'Expired', 'Gift or sample', 'Own use', 'Client return', 'Correction'].map(r => `<option>${r}</option>`).join('')}</select>
+      <select name="reason" aria-label="Reason">${['Stock count', 'Damaged', 'Expired', 'Gift or sample', 'Own use', 'Client return', 'Advanced client delivery', 'Correction'].map(r => `<option>${r}</option>`).join('')}</select>
       <input name="note" placeholder="Note (optional)" aria-label="Note"><button data-tip="Change the quantity on hand and keep a record of why">Adjust</button></form>
       ${history.length ? `<details><summary>History (${history.length})</summary>${history.map(a => `<div class="row"><span>${day(a.date)} · <b>${a.qty > 0 ? '+' : ''}${a.qty}</b> · ${esc(a.note)}</span>${btn('Remove', 'deladjust', 'Undo an entry made by mistake', '', a.id)}</div>`).join('')}</details>` : ''}</div>`;
     }).join('') || empty('Add products under More.')];
@@ -202,7 +202,7 @@ const screens = {
       <h2>Price list from annique.com</h2><div class="card">${btn('Update price list now', 'importlist', 'It also updates by itself when online. Needs internet')}<div class="muted" data-imported>${listedText()}</div></div>
       <h2>Products</h2>${btn('+ Product', 'go', 'Add a product', '', 'product:')}${btn('Price list (PDF)', 'pricelist', 'For clients: no costs shown')}${btn('Copy price list', 'pricetext', 'Paste into WhatsApp')}<div class="muted" data-pricelist></div>
       <details data-roll ${rolled ? 'open' : ''}><summary data-tip="Show or hide the product list">Product list (${all('product').length})</summary>${finder}${byName('product').map(p => `<div class="card row" data-name="${esc((p.name + ' ' + (p.code || '')).toLowerCase())}"><span>${esc(p.name)}${p.out ? ' <span class="warn">(out of stock on website)</span>' : ''}<div class="muted">${hiddenFromClients(p) ? "Not on client price list · " : ""}Advertised ${R(p.price)} · ${p.cost ? 'you pay ' + R(p.cost) : '<span class="warn">type what you pay</span>'} · checked ${day(p.checked) || 'never'}</div></span><span>${all('doc').some(x => x.parentId === p.id) ? btn('Picture', 'viewdoc', 'Show or share the newest photo or poster', '', all('doc').filter(x => x.parentId === p.id).sort((a, b) => b.updatedAt - a.updatedAt)[0].id) : ''} ${btn('Edit', 'go', 'Change this product', '', 'product:' + p.id)}</span></div>`).join('')}</details>
-      <h2>Clients</h2>${byName('client').map(c => `<div class="card row"><span>${esc(c.name)}<div class="muted">${esc(c.phone)} ${esc(c.address)}</div></span>${btn('Edit', 'go', 'Change this client', '', 'client:' + c.id)}</div>`).join('') || empty('Clients are added with their first order.')}
+      <h2>Clients</h2>${byName('client').map(c => `<div class="card row"><span>${esc(c.name)}<div class="muted">${[c.phone, c.email, c.address].filter(Boolean).map(esc).join(' · ')}</div></span>${btn('Edit', 'go', 'Change this client', '', 'client:' + c.id)}</div>`).join('') || empty('Clients are added with their first order.')}
       <p class="muted">App version ${VERSION} · ${all('product').length} products on this device</p>
       <h2>Invoice settings</h2><form data-form="settings" class="card">
       ${field('Business name', 'name', cfg.name)}${field('Contact details', 'contact', cfg.contact)}
@@ -216,7 +216,7 @@ const screens = {
   },
   client(id) {
     const c = get(id); if (!c) return screens.more();
-    return ['Edit client', `<form data-form="client" data-id="${esc(id)}">${field('Name', 'name', c.name, 'text', 'required')}${field('Phone', 'phone', c.phone, 'tel')}${field('Delivery address', 'address', c.address)}<button class="primary" data-tip="Save client">Save</button></form>`];
+    return ['Edit client', `<form data-form="client" data-id="${esc(id)}">${field('Name', 'name', c.name, 'text', 'required')}${field('Phone', 'phone', c.phone, 'tel')}${field('Email', 'email', c.email, 'email')}${field('Delivery address', 'address', c.address)}<button class="primary" data-tip="Save client">Save</button></form>`];
   },
 };
 
@@ -445,7 +445,7 @@ const cols = (left, cells, more) => ({ left, cells: cells.map((t, i) => [String(
 function invoiceRows(o) {
   const c = db[o.clientId] || {};
   return [...head('INVOICE', `${o.no}   ${day(o.date)}`),
-    { left: 'To: ' + (c.name || ''), gap: 10 }, ...[c.address, c.phone].filter(Boolean).map(left => ({ left })),
+    { left: 'To: ' + (c.name || ''), gap: 10 }, ...[c.address, c.phone, c.email].filter(Boolean).map(left => ({ left })),
     cols('Item', ['Qty', 'Price', 'Amount'], { bold: true, rule: true, gap: 14 }),
     ...o.lines.filter(l => l.qty).map(l => cols(l.name, [l.qty, R(l.price), R(l.qty * l.price)], { gap: 3 })),
     ...(o.fee ? [cols('Delivery', ['', '', R(o.fee)], { gap: 3 })] : []),
@@ -724,7 +724,7 @@ const forms = {
     let clientId = d.get('clientId');
     if (!clientId) {
       if (!d.get('newClient')?.trim()) return say('Choose a client or type a new name.');
-      clientId = put('client', { name: d.get('newClient').trim(), phone: d.get('phone') }).id;
+      clientId = put('client', { name: d.get('newClient').trim(), phone: d.get('phone'), email: d.get('email').trim() }).id;
     }
     const o = put('order', { ...old, no: old?.no || nextNo(db), clientId, date: d.get('date'), due: d.get('due'), mode: d.get('mode') || old.mode, lines, fee: num(d.get('fee')), deliveryCost: num(d.get('deliveryCost')) });
     go('order', o.id);
@@ -832,7 +832,7 @@ const forms = {
     if (picture) await saveDoc(p.id, kind, '', picture).catch(e => say('Product saved, picture NOT saved: ' + e.message));
     go('more');
   },
-  client(f, d, id) { put('client', { ...db[id], name: d.get('name').trim(), phone: d.get('phone'), address: d.get('address') }); go('more'); },
+  client(f, d, id) { put('client', { ...db[id], name: d.get('name').trim(), phone: d.get('phone'), email: d.get('email').trim(), address: d.get('address') }); go('more'); },
   async proof(f, d, parent) {
     const file = d.get('file'), gmail = !!d.get('gmail');
     if (!file?.size && !gmail) return say('Add a photo or file first.');
