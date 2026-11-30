@@ -9,6 +9,8 @@ const total = o => money2(sum(o.lines, l => l.qty * l.price) + (o.fee || 0));
 const paid = (db, o) => money2(sum(live(db, 'payment').filter(p => p.orderId === o.id), p => p.amount));
 const balance = (db, o) => money2(total(o) - paid(db, o));
 const profit = o => money2(total(o) - sum(o.lines, l => l.qty * l.cost) - (o.deliveryCost || 0));
+// Supplier payments are dated records; older versions kept one total on the supplier order (b.paid).
+const buyPaid = (db, b) => money2((b.paid || 0) + sum(live(db, 'payment').filter(p => p.buyId === b.id), p => p.amount));
 // closed = nothing more is coming, so only what arrived counts.
 const buyTotal = b => money2(sum(b.lines, l => (b.closed ? l.done || 0 : l.qty) * l.cost));
 
@@ -66,6 +68,7 @@ function allocate(db) {
 }
 
 function status(db, o) {
+  if (o.lines.every(l => !l.qty)) return 'Cancelled';
   if (!o.lines.some(left)) return 'Delivered';
   if (o.mode === 'bulk') {
     if (!o.supplied) return 'To order';
@@ -123,7 +126,32 @@ function planImport(db, list) {
 const hiddenFromClients = p => p.hide ?? /^business\b|starter pack|donation/i.test(p.name);
 const onPriceList = p => !p.out && !hiddenFromClients(p);
 
-const payStatus = (db, o) => balance(db, o) <= 0 ? 'Paid' : paid(db, o) > 0 ? 'Part paid' : 'Unpaid';
+const payStatus = (db, o) => balance(db, o) < 0 ? 'Refund due' : !total(o) && !paid(db, o) ? 'Nothing due' : balance(db, o) === 0 ? 'Paid' : paid(db, o) > 0 ? 'Part paid' : 'Unpaid';
+
+// Cancel what is not yet delivered first; the rest comes back as a return (bulk returns go back into stock).
+function cancelLines(o, n) {
+  if (n.some((x, i) => !Number.isInteger(x) || x < 0 || x > o.lines[i].qty)) throw new Error('More than was ordered.');
+  return o.lines.map((l, i) => {
+    const back = Math.max(0, n[i] - left(l));
+    return { ...l, qty: l.qty - n[i], done: (l.done || 0) - back };
+  });
+}
+
+// Per month: orders by order date, money by payment date. Supplier totals before dated payments count in the order's month.
+function monthly(db) {
+  const m = {}, at = date => m[String(date).slice(0, 7)] ||= { orders: 0, sales: 0, profit: 0, noCost: 0, received: 0, refunded: 0, bought: 0, supplier: 0 };
+  live(db, 'order').filter(o => o.lines.some(l => l.qty)).forEach(o => {
+    const x = at(o.date);
+    x.orders++; x.sales += total(o); x.profit += profit(o);
+    if (o.lines.some(l => l.qty && !l.cost)) x.noCost++;
+  });
+  live(db, 'payment').forEach(p => {
+    const x = at(p.date);
+    if (p.buyId) x.supplier += p.amount; else if (p.amount < 0) x.refunded -= p.amount; else x.received += p.amount;
+  });
+  live(db, 'buy').forEach(b => { at(b.date).bought += buyTotal(b); at(b.date).supplier += b.paid || 0; });
+  return Object.entries(m).sort(([a], [b]) => b.localeCompare(a)).map(([month, x]) => ({ month, ...Object.fromEntries(Object.entries(x).map(([k, v]) => [k, money2(v)])) }));
+}
 
 const nextNo = db => 'INV-' + String(1 + Math.max(0, ...Object.values(db).filter(r => r.type === 'order').map(o => +o.no.slice(4) || 0))).padStart(4, '0');
 
@@ -151,4 +179,4 @@ function parseData(text) {
 // Attachments are only ever JPEG photos or PDFs.
 const isProof = f => typeof f === 'string' && /^data:(image\/jpeg|application\/pdf);base64,[A-Za-z0-9+/=]+$/.test(f);
 
-if (typeof module !== 'undefined') module.exports = { total, paid, balance, profit, buyTotal, stock, waiting, consolidate, allocate, status, payStatus, nextNo, merge, parseData, isProof, live, days, overdue, anniqueLink, anniqueProduct, planImport, webId, mine, hiddenFromClients, onPriceList };
+if (typeof module !== 'undefined') module.exports = { buyPaid, cancelLines, monthly, total, paid, balance, profit, buyTotal, stock, waiting, consolidate, allocate, status, payStatus, nextNo, merge, parseData, isProof, live, days, overdue, anniqueLink, anniqueProduct, planImport, webId, mine, hiddenFromClients, onPriceList };

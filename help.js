@@ -23,7 +23,7 @@ const HELP = [
   ['today', 'Today screen', `
     <p>Start here. It lists what needs your attention.</p>
     ${pic('today', 'Today: money owed and jobs waiting')}
-    ${points(['<b>Clients owe you</b>: total of all unpaid balances.', '<b>You owe supplier</b>: supplier orders less what you have paid.', '<b>Overdue deliveries</b>: orders past their promised date. Lists show the oldest first, with the number of days open.', '<b>To order from supplier</b>, <b>Awaiting supplier</b>, <b>Ready to deliver</b>: tap Open on an order to work on it.', '<b>Low stock</b>: products at or below their reorder level.', '<b>Back up now</b> appears when the last backup on this device is more than a week old.'])}`],
+    ${points(['<b>Clients owe you</b>: total of all unpaid balances.', '<b>You owe supplier</b>: supplier orders less what you have paid.', '<b>Refunds due</b>: clients who paid more than their order now costs.', '<b>Overdue deliveries</b>: orders past their promised date. Lists show the oldest first, with the number of days open.', '<b>To order from supplier</b>, <b>Awaiting supplier</b>, <b>Ready to deliver</b>: tap Open on an order to work on it.', '<b>Low stock</b>: products at or below their reorder level.', '<b>Back up now</b> appears when the last backup on this device is more than a week old.'])}`],
   ['orders', 'Capture and change orders', `
     ${steps(['Tap <b>+ New order</b>.', 'Choose the client, or type a new client name and phone number.', 'Choose <b>Bulk</b> (comes to you) or <b>Dropship</b> (supplier delivers to the client).', 'Add a <b>promised delivery date</b> if you gave the client one.', 'Type part of the name or code in <b>Find</b>, then choose the product and quantity. Items marked <b>(out of stock)</b> are out on the website. The advertised price fills in; you may change it now, before saving. Use <b>+ Another item</b> for more lines.', 'Enter the delivery fee you charge and the delivery cost you pay, if any.', 'Check the <b>Order total</b> with the client. It adds the items and the delivery fee as you type.', 'Tap <b>Save order</b>.'])}
     ${pic('edit', 'New order')}
@@ -36,6 +36,9 @@ const HELP = [
     ${pic('preview', 'Invoice preview')}
     <p><b>Invoice (PDF)</b> sends it without the preview. <b>Copy invoice text</b> gives plain text. The client pays with the invoice number as reference.</p>
     <p><b>Payment:</b> check your bank account, type the amount received and the date, tap <b>Record payment</b>. Part payments are allowed. <b>Remove</b> deletes a wrong entry.</p>
+    <p><b>Cancel or return items</b> (at the bottom of the order)</p>
+    ${steps(['Tap <b>Cancel or return items</b>.', 'For each item, type how many the client cancelled or brought back. <b>Whole order</b> fills in everything and sets the delivery fee to 0.', 'Change the delivery fee if needed and type the reason.', 'Tap <b>Cancel or return</b> and confirm.'])}
+    ${points(['Items not yet delivered are cancelled first; the rest count as returned. Returned bulk items go back into your stock. Dropship: tell the supplier too.', 'The order total drops and the reason is listed on the order. A fully cancelled order shows <b>Cancelled</b>. An order with a cancellation can no longer be edited.', 'If the client has paid more than the new total, the order and <b>Today</b> show <b>Refund due</b>. After paying the client back, type the amount and date under <b>Refund due</b> and tap <b>Record refund</b>.'])}
     <p><b>Delivery (bulk):</b> type the quantity you are handing over and tap <b>Record delivery</b>. This takes it out of stock. If you already have the goods in stock, tap <b>Use stock on hand</b> first.</p>
     <p><b>Profit</b> shown on the order = prices plus delivery fee, less what you pay the supplier and your delivery cost. It never appears on the invoice.</p>`],
   ['buy', 'Order from the supplier', `
@@ -46,7 +49,8 @@ const HELP = [
     <p>A price change never changes an order already placed: its products and prices are fixed.</p>`],
   ['supply', 'Confirm and receive', `
     <p>Open <b>Buy</b>, then tap <b>Open</b> on the supplier order.</p>
-    ${steps(['When the email arrives, add it as a photo or file under <b>Confirmations</b> (type: Order confirmation). Only then can you tick <b>Supplier’s email confirmation received</b>.', 'Enter the <b>total</b> you have paid the supplier so far.', 'Bulk: when goods arrive, enter the quantity received now for each item. Dropship: add a <b>Delivery confirmation</b> photo or file, then tick <b>Email confirms delivery to the client</b>.', 'Tap <b>Save</b>.'])}
+    ${steps(['When the email arrives, add it as a photo or file under <b>Confirmations</b> (type: Order confirmation). Only then can you tick <b>Supplier’s email confirmation received</b>.', 'Bulk: when goods arrive, enter the quantity received now for each item. Dropship: add a <b>Delivery confirmation</b> photo or file, then tick <b>Email confirms delivery to the client</b>.', 'Tap <b>Save</b>.'])}
+    <p><b>Payments to supplier:</b> each time you pay, type the amount and date under <b>Payments to supplier</b> and tap <b>Record payment</b>. <b>Still to pay</b> shows what is left. A total typed in an older version of the app stays listed.</p>
     <p>If more arrives than you ordered, type what arrived. The app asks, then adds the extra to stock. The supplier total does not change.</p>
     ${pic('supply', 'Receiving goods and who gets what')}
     ${points(['<b>Who gets what</b> shares the stock to the oldest orders first. Use it when you repack.', '<b>Still short</b> names the clients whose goods have not all arrived.', 'If the rest will never come, tick <b>Nothing more is coming</b> and save. The short orders return to the bulk list to be ordered again.'])}`],
@@ -68,6 +72,8 @@ const HELP = [
     <p><b>History</b> lists the entries. <b>Remove</b> undoes a wrong one. Dropship goods never enter your stock.</p>`],
   ['more', 'Products, clients and price list', `
     ${pic('more', 'More: price list, products and settings')}
+    <p><b>Monthly summary</b></p>
+    ${points(['One line per month, newest first: number of orders, sales, money received, refunds, your profit, what you bought from the supplier and what you paid them.', 'Orders, sales, profit and purchases count in the month of the order date. Money counts in the month it was paid.', 'A <b>*</b> after the profit means some items have no cost yet, so the profit shown is too high. Fill in what you pay under Products.', 'On a phone, swipe the table sideways. <b>Summary CSV</b> gives the same figures for Excel or Numbers.'])}
     <p><b>Price list from annique.com</b></p>
     ${points(['When online, the app downloads all products when you open it and again before a new order. <b>Update price list now</b> does it on demand.', 'It adds new products and updates advertised prices. A product no longer on the website is marked out of stock and left off the client price list; it returns if the website lists it again. It never changes what you pay.', 'A price you typed over on a website product is replaced at the next update.', 'Orders already saved keep their products and prices.', 'Offline, the last downloaded prices are used.'])}
     <p><b>Your products</b></p>

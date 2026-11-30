@@ -1,4 +1,4 @@
-const VERSION = '29 Nov 2026 (16)';
+const VERSION = '30 Nov 2026 (17)';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -52,19 +52,26 @@ const options = (list, sel, blank) => (blank ? `<option value="">${blank}</optio
 const byName = t => all(t).sort((a, b) => a.name.localeCompare(b.name));
 const clientName = o => db[o.clientId]?.name || '?';
 const supplierOf = id => db[id]?.supplier || 'Annique';
-const tag = s => `<span class="tag ${['Delivered', 'Paid'].includes(s) ? 'ok' : 'warn'}">${s}</span>`;
+const tag = s => `<span class="tag ${['Delivered', 'Paid', 'Nothing due', 'Cancelled'].includes(s) ? 'ok' : 'warn'}">${s}</span>`;
 const ago = date => { const n = days(date, today()); return n === 1 ? '1 day' : n + ' days'; };
 const late = o => overdue(o, today()) ? `<span class="tag warn">Overdue: due ${day(o.due)}</span>` : '';
 const oldest = list => list.sort((a, b) => a.date.localeCompare(b.date) || a.no.localeCompare(b.no));
 const orderCard = o => `<div class="card"><div class="row"><b>${esc(o.no)} · ${esc(clientName(o))}</b><span>${R(total(o))}</span></div>
   <div class="row"><span>${tag(status(db, o))} ${tag(payStatus(db, o))} <span class="muted">${o.mode === 'drop' ? 'dropship' : 'bulk'} · ${day(o.date)}${o.lines.some(left) ? ' · ' + ago(o.date) + ' open' : ''}</span> ${late(o)}</span>${btn('Open', 'go', 'Deliver, take payment, make the invoice', '', 'order:' + o.id)}</div></div>`;
+function summary() {
+  const rows = monthly(db).slice(0, 12), mon = m => new Date(m + '-15').toLocaleDateString('en-ZA', { month: 'short', year: 'numeric' });
+  if (!rows.length) return empty('Nothing yet.');
+  return `<div class="card wide-table"><table><tr><th>Month</th><th class="n">Orders</th><th class="n">Sales</th><th class="n">Received</th><th class="n">Refunds</th><th class="n">Profit</th><th class="n">Bought</th><th class="n">Paid supplier</th></tr>
+    ${rows.map(x => `<tr><td>${mon(x.month)}</td><td class="n">${x.orders}</td><td class="n">${R(x.sales)}</td><td class="n">${R(x.received)}</td><td class="n">${R(x.refunded)}</td><td class="n">${R(x.profit)}${x.noCost ? '*' : ''}</td><td class="n">${R(x.bought)}</td><td class="n">${R(x.supplier)}</td></tr>`).join('')}</table>
+    <p class="muted">Sales, profit and bought by order date; money by payment date. ${rows.some(x => x.noCost) ? '* Some items have no cost yet, so profit is too high.' : ''}</p>${btn('Summary CSV', 'csvsummary', 'Open in Excel or Numbers')}</div>`;
+}
 const empty = t => `<p class="muted">${t}</p>`;
 
 // ---- screens
 const screens = {
   today() {
     const orders = oldest(all('order')), owed = orders.filter(o => balance(db, o) > 0), s = stock(db);
-    const owing = all('buy').filter(b => buyTotal(b) > (b.paid || 0));
+    const owing = all('buy').filter(b => buyTotal(b) > buyPaid(db, b)), refunds = orders.filter(o => balance(db, o) < 0);
     const low = all('product').filter(p => p.reorder > 0 && s[p.id].onHand - s[p.id].promised + s[p.id].onWay <= p.reorder);
     const by = st => orders.filter(o => status(db, o) === st);
     const dup = orders.map(o => o.no).filter((n, i, a) => a.indexOf(n) !== i);
@@ -75,12 +82,13 @@ const screens = {
       ${local.dirty ? `<div class="card row"><span class="warn">Changes not yet ${GOOGLE_CLIENT_ID ? 'synced' : 'backed up'}.</span>${GOOGLE_CLIENT_ID ? btn('Sync now', 'sync', 'Merge with the Google Drive file', 'primary') : btn('Back up', 'backup', 'Save a data file', 'primary')}</div>` : ''}
       ${dup.length ? `<div class="card warn">Two orders share number ${esc(dup.join(', '))} (made on two devices before a sync).</div>` : ''}
       ${btn('+ New order', 'go', 'Capture a WhatsApp order', 'primary', 'edit:')}
-      <div class="card"><div class="row">Clients owe you<b>${R(owed.reduce((t, o) => t + balance(db, o), 0))}</b></div><div class="row">You owe supplier<b>${R(owing.reduce((t, b) => t + buyTotal(b) - (b.paid || 0), 0))}</b></div></div>
+      <div class="card"><div class="row">Clients owe you<b>${R(owed.reduce((t, o) => t + balance(db, o), 0))}</b></div><div class="row">You owe supplier<b>${R(owing.reduce((t, b) => t + buyTotal(b) - buyPaid(db, b), 0))}</b></div></div>
       ${block('Overdue deliveries', orders.filter(o => overdue(o, today())), orderCard)}
       ${block('To order from supplier', by('To order'), orderCard)}
       ${block('Awaiting supplier', [...by('Ordered'), ...by('Confirmed')], orderCard)}
       ${block('Ready to deliver', by('Ready to deliver'), orderCard)}
       ${block('Clients still to pay', owed, o => `<div class="card row"><span>${esc(o.no)} · ${esc(clientName(o))} · <b>${R(balance(db, o))}</b> <span class="muted">${ago(o.date)} since order</span></span>${btn('Open', 'go', 'Record a payment', '', 'order:' + o.id)}</div>`)}
+      ${refunds.length ? block('Refunds due', refunds, o => `<div class="card row"><span>${esc(o.no)} · ${esc(clientName(o))} · <b>${R(-balance(db, o))}</b></span>${btn('Open', 'go', 'Record the refund', '', 'order:' + o.id)}</div>`) : ''}
       ${block('Low stock', low, p => `<div class="card">${esc(p.name)}: ${s[p.id].onHand} on hand</div>`)}`];
   },
   orders() {
@@ -111,17 +119,25 @@ const screens = {
     const o = get(id); if (!o) return screens.orders();
     const st = status(db, o), ready = allocate(db)[o.id];
     const pays = all('payment').filter(p => p.orderId === id);
-    const free = o.mode === 'bulk' && !o.lines.some(l => l.done) && !o.supplied && !pays.length;
+    const free = o.mode === 'bulk' && !o.lines.some(l => l.done) && !o.supplied && !pays.length, credit = -balance(db, o);
     return [o.no, `<div class="card"><b>${esc(clientName(o))}</b> <span class="muted">${esc(db[o.clientId]?.phone)}</span><br>${tag(st)} ${tag(payStatus(db, o))}
       <table><tr><th>Item</th><th class="n">Qty</th><th class="n">Delivered</th><th class="n">Amount</th></tr>
       ${o.lines.map((l, i) => `<tr><td>${esc(l.name)}${ready ? `<div class="muted">${ready[i]} ready</div>` : ''}</td><td class="n">${l.qty}</td><td class="n">${l.done || 0}</td><td class="n">${R(l.qty * l.price)}</td></tr>`).join('')}</table>
-      <div class="row">Delivery fee<span>${R(o.fee)}</span></div><div class="row"><b>Total</b><b>${R(total(o))}</b></div><div class="row">Paid<span>${R(paid(db, o))}</span></div><div class="row"><b>Balance due</b><b>${R(balance(db, o))}</b></div><div class="row muted">Your profit<span>${o.lines.every(l => l.cost) ? R(profit(o)) : 'type what you pay first'}</span></div></div>
-      <div class="row">${btn('Preview invoice', 'preview', 'Check it before sending', '', id)}${btn('Invoice (PDF)', 'invoice', 'Save, send or print the PDF', 'primary', id)}${btn('Copy invoice text', 'invoicetext', 'Paste into WhatsApp', '', id)}${btn('Edit', 'go', 'Change this order', '', 'edit:' + id)}${o.lines.some(l => l.done) || pays.length || all('buy').some(b => b.orderId === id) ? '' : btn('Delete', 'delorder', 'Only before ordering, delivery or payment', '', id)}</div>
+      ${(o.changes || []).map(c => `<div class="muted">${day(c.date)}: ${esc(c.text)}</div>`).join('')}
+      <div class="row">Delivery fee<span>${R(o.fee)}</span></div><div class="row"><b>Total</b><b>${R(total(o))}</b></div><div class="row">Paid<span>${R(paid(db, o))}</span></div><div class="row"><b>${credit > 0 ? 'Refund due to client' : 'Balance due'}</b><b>${R(Math.abs(balance(db, o)))}</b></div><div class="row muted">Your profit<span>${o.lines.every(l => l.cost) ? R(profit(o)) : 'type what you pay first'}</span></div></div>
+      <div class="row">${btn('Preview invoice', 'preview', 'Check it before sending', '', id)}${btn('Invoice (PDF)', 'invoice', 'Save, send or print the PDF', 'primary', id)}${btn('Copy invoice text', 'invoicetext', 'Paste into WhatsApp', '', id)}${o.changes ? '' : btn('Edit', 'go', 'Change this order', '', 'edit:' + id)}${o.lines.some(l => l.done) || pays.length || all('buy').some(b => b.orderId === id) ? '' : btn('Delete', 'delorder', 'Only before ordering, delivery or payment', '', id)}</div>
       ${o.mode === 'drop' && st === 'To order' ? '<h2>Dropship</h2>' + btn('Order from supplier', 'go', 'Check prices and record the supplier order', '', 'drop:' + id) : ''}
       ${o.mode === 'drop' && st !== 'To order' && st !== 'Delivered' ? empty('Mark confirmation and delivery under Buy.') : ''}
       ${o.mode === 'bulk' && st !== 'Delivered' ? `<h2>Deliver to client</h2>${free && consolidate(db, [id]).every(c => !c.toOrder) ? btn('Use stock on hand', 'usestock', 'Supply from stock, nothing to order', '', id) : ''}<form data-form="deliver" data-id="${esc(id)}">${o.lines.map((l, i) => left(l) ? field('Delivering now: ' + esc(l.name), 'q' + i, ready?.[i] || 0, 'number', `step="1" max="${left(l)}"`) : '').join('')}${o.supplied ? '<button data-tip="Takes these out of stock">Record delivery</button>' : empty('Order it under Buy first.')}</form>` : ''}
-      <h2>Payments from client</h2>${pays.map(p => `<div class="card row"><span>${day(p.date)} · ${R(p.amount)}</span>${btn('Remove', 'delpay', 'Remove a payment entered by mistake', '', p.id)}</div>`).join('') || empty('None recorded.')}
-      <form data-form="pay" data-id="${esc(id)}" class="card">${field('Amount received (R)', 'amount', Math.max(0, balance(db, o)) || '', 'number', 'required')}${field('Date', 'date', today(), 'date', 'required')}<button data-tip="Money seen in the bank account">Record payment</button></form>${proofs(id)}`];
+      <h2>Payments from client</h2>${pays.map(p => `<div class="card row"><span>${day(p.date)} · ${p.amount < 0 ? 'Refund ' + R(-p.amount) : R(p.amount)}</span>${btn('Remove', 'delpay', 'Remove a payment entered by mistake', '', p.id)}</div>`).join('') || empty('None recorded.')}
+      <form data-form="pay" data-id="${esc(id)}" class="card">${field('Amount received (R)', 'amount', Math.max(0, balance(db, o)) || '', 'number', 'required')}${field('Date', 'date', today(), 'date', 'required')}<button data-tip="Money seen in the bank account">Record payment</button></form>
+      ${credit > 0 ? `<form data-form="refund" data-id="${esc(id)}" class="card"><b>Refund due: ${R(credit)}</b>${field('Amount refunded (R)', 'amount', credit, 'number', 'required')}${field('Date', 'date', today(), 'date', 'required')}<button data-tip="Money paid back to the client">Record refund</button></form>` : ''}
+      ${st === 'Cancelled' ? '' : `<details class="card"><summary data-tip="Client cancelled, or brought items back">Cancel or return items</summary><form data-form="cancel" data-id="${esc(id)}">
+        ${o.lines.map((l, i) => l.qty ? field(`${esc(l.name)}: how many to cancel or return (of ${l.qty})`, 'c' + i, 0, 'number', `step="1" min="0" max="${l.qty}"`) : '').join('')}
+        ${field('Delivery fee after the change (R)', 'fee', o.fee || 0, 'number')}${field('Reason', 'reason', '', 'text', 'required')}
+        <p class="muted">Items not yet delivered are cancelled first. Returned bulk items go back into stock.${o.mode === 'drop' ? ' Dropship: tell the supplier too.' : ''}</p>
+        <div class="row">${btn('Whole order', 'cancelall', 'Fill in every item and no delivery fee', '', id)}<button data-tip="Lowers the order total">Cancel or return</button></div></form></details>`}
+      ${proofs(id)}`];
   },
   buy() {
     const w = waiting(db).sort((a, b) => a.no.localeCompare(b.no));
@@ -130,7 +146,7 @@ const screens = {
       <form data-form="pick">${w.map(o => `<label class="card"><input type="checkbox" name="o" value="${esc(o.id)}" checked> ${esc(o.no)} · ${esc(clientName(o))}<div class="muted">${o.lines.map(l => `${left(l)} × ${esc(l.name)}`).join(', ')}</div></label>`).join('')}
       ${w.length ? '<button class="primary" data-tip="Total the quantities and check prices">Consolidate and check prices</button>' : empty('No bulk orders waiting.')}</form>
       <h2>Supplier orders</h2>${buys.map(b => `<div class="card"><div class="row"><b>${esc(b.supplier)} · ${day(b.date)}</b><span>${R(buyTotal(b))}</span></div>
-        <span class="muted">${b.drop ? 'Dropship to ' + esc(clientName(db[b.orderId] || {})) : 'Bulk'} · ${b.confirmed ? 'confirmed' : 'not confirmed'} · ${R(b.paid)} paid${!b.closed && b.lines.some(l => (l.done || 0) < l.qty) ? ' · ' + ago(b.date) + ' waiting' : ''}</span>
+        <span class="muted">${b.drop ? 'Dropship to ' + esc(clientName(db[b.orderId] || {})) : 'Bulk'} · ${b.confirmed ? 'confirmed' : 'not confirmed'} · ${R(buyPaid(db, b))} paid${!b.closed && b.lines.some(l => (l.done || 0) < l.qty) ? ' · ' + ago(b.date) + ' waiting' : ''}</span>
         <div class="row">${btn('Open', 'go', 'Confirm, receive, record payment', '', 'supply:' + b.id)}</div></div>`).join('') || empty('None yet.')}`];
   },
   check(...ids) { return priceCheck(consolidate(db, ids), ids.join(','), ''); },
@@ -146,13 +162,15 @@ const screens = {
     return [`${b.supplier} order`, `<div class="card"><span class="muted">${day(b.date)} · ${b.drop ? 'dropship' : 'bulk'}</span>
       <table><tr><th>Item</th><th class="n">Ordered</th><th class="n">${b.drop ? 'Delivered' : 'Received'}</th><th class="n">Cost</th></tr>${b.lines.map(l => `<tr><td>${esc(l.name)}</td><td class="n">${l.qty}</td><td class="n">${l.done || 0}</td><td class="n">${R(l.qty * l.cost)}</td></tr>`).join('')}</table>
       <div class="row"><b>Total</b><b>${R(buyTotal(b))}</b></div></div>
-      <div class="row">${btn('Order sheet (PDF)', 'sheet', 'No client names', '', id)}${btn('Copy order text', 'sheettext', 'Paste into an email or WhatsApp', '', id)}${b.paid || b.lines.some(l => l.done) || b.drop && b.confirmed ? '' : btn('Delete', 'delbuy', 'Only before payment or delivery', '', id)}</div>
+      <div class="row">${btn('Order sheet (PDF)', 'sheet', 'No client names', '', id)}${btn('Copy order text', 'sheettext', 'Paste into an email or WhatsApp', '', id)}${buyPaid(db, b) || b.lines.some(l => l.done) || b.drop && b.confirmed ? '' : btn('Delete', 'delbuy', 'Only before payment or delivery', '', id)}</div>
       <form data-form="supply" data-id="${esc(id)}" class="card">${proofTick('confirmed', "Supplier's email confirmation received", 'Order confirmation', b.confirmed, id)}
-      ${field('Total paid to supplier (R)', 'paid', b.paid || '', 'number')}
       ${b.drop || !open ? '' : b.lines.map((l, i) => l.qty > (l.done || 0) ? field('Received now: ' + esc(l.name), 'q' + i, 0, 'number', 'step="1"') : '').join('')}
       ${!b.drop && open ? '<label><input type="checkbox" name="closed"> Nothing more is coming on this order</label>' : ''}
       ${b.drop && open ? proofTick('delivered', 'Email confirms delivery to the client', 'Delivery confirmation', false, id, b.orderId) : ''}
-      <button class="primary" data-tip="Save confirmation, payment and goods">Save</button></form>
+      <button class="primary" data-tip="Save confirmation and goods">Save</button></form>
+      <h2>Payments to supplier</h2>${b.paid ? `<div class="card row"><span>${day(b.date)} · ${R(b.paid)} <span class="muted">(total from before dated payments)</span></span></div>` : ''}${all('payment').filter(p => p.buyId === id).sort((x, y) => x.date.localeCompare(y.date)).map(p => `<div class="card row"><span>${day(p.date)} · ${R(p.amount)}</span>${btn('Remove', 'delpay', 'Remove a payment entered by mistake', '', p.id)}</div>`).join('')}
+      <div class="row muted">Still to pay<span>${R(buyTotal(b) - buyPaid(db, b))}</span></div>
+      <form data-form="buypay" data-id="${esc(id)}" class="card">${field('Amount paid (R)', 'amount', Math.max(0, money2(buyTotal(b) - buyPaid(db, b))) || '', 'number', 'required')}${field('Date', 'date', today(), 'date', 'required')}<button data-tip="Money paid to the supplier">Record payment</button></form>
       ${proofs(id)}
       ${b.drop ? '' : `<h2>Who gets what</h2>${ready.map(([oid, q]) => `<div class="card row"><span><b>${esc(clientName(db[oid]))}</b>: ${db[oid].lines.map((l, i) => q[i] ? `${q[i]} × ${esc(l.name)}` : '').filter(Boolean).join(', ')}</span>${btn('Open', 'go', 'Record the delivery', '', 'order:' + oid)}</div>`).join('') || empty('Nothing received for clients yet.')}
       <h2>Still short</h2>${short.map(([o, t]) => `<div class="card warn">${esc(clientName(o))}: ${t}</div>`).join('') || empty('No one.')}`}`];
@@ -180,6 +198,7 @@ const screens = {
       ${local.synced ? `<span class="muted">Last synced ${stamp(local.synced)} with ${esc(local.account)}</span>` : GOOGLE_CLIENT_ID ? '<span class="warn">This device has never synced. Sync before typing anything.</span>' : ''}
       ${btn('Back up', 'backup', 'Save a data file')}<label data-tip="Replaces everything on this device">Restore <input type="file" id="restore" accept=".json,application/json"></label>
       ${btn('Orders CSV', 'csvorders', 'Open in Excel or Numbers')}${btn('Stock CSV', 'csvstock', 'Open in Excel or Numbers')}</div>
+      <h2>Monthly summary</h2>${summary()}
       <h2>Price list from annique.com</h2><div class="card">${btn('Update price list now', 'importlist', 'It also updates by itself when online. Needs internet')}<div class="muted" data-imported>${listedText()}</div></div>
       <h2>Products</h2>${btn('+ Product', 'go', 'Add a product', '', 'product:')}${btn('Price list (PDF)', 'pricelist', 'For clients: no costs shown')}${btn('Copy price list', 'pricetext', 'Paste into WhatsApp')}<div class="muted" data-pricelist></div>
       <details data-roll ${rolled ? 'open' : ''}><summary data-tip="Show or hide the product list">Product list (${all('product').length})</summary>${finder}${byName('product').map(p => `<div class="card row" data-name="${esc((p.name + ' ' + (p.code || '')).toLowerCase())}"><span>${esc(p.name)}${p.out ? ' <span class="warn">(out of stock on website)</span>' : ''}<div class="muted">${hiddenFromClients(p) ? "Not on client price list · " : ""}Advertised ${R(p.price)} · ${p.cost ? 'you pay ' + R(p.cost) : '<span class="warn">type what you pay</span>'} · checked ${day(p.checked) || 'never'}</div></span><span>${all('doc').some(x => x.parentId === p.id) ? btn('Picture', 'viewdoc', 'Show or share the newest photo or poster', '', all('doc').filter(x => x.parentId === p.id).sort((a, b) => b.updatedAt - a.updatedAt)[0].id) : ''} ${btn('Edit', 'go', 'Change this product', '', 'product:' + p.id)}</span></div>`).join('')}</details>
@@ -428,13 +447,13 @@ function invoiceRows(o) {
   return [...head('INVOICE', `${o.no}   ${day(o.date)}`),
     { left: 'To: ' + (c.name || ''), gap: 10 }, ...[c.address, c.phone].filter(Boolean).map(left => ({ left })),
     cols('Item', ['Qty', 'Price', 'Amount'], { bold: true, rule: true, gap: 14 }),
-    ...o.lines.map(l => cols(l.name, [l.qty, R(l.price), R(l.qty * l.price)], { gap: 3 })),
+    ...o.lines.filter(l => l.qty).map(l => cols(l.name, [l.qty, R(l.price), R(l.qty * l.price)], { gap: 3 })),
     ...(o.fee ? [cols('Delivery', ['', '', R(o.fee)], { gap: 3 })] : []),
     cols('', ['Total', R(total(o))], { rule: false, gap: 12 }), cols('', ['Paid', R(paid(db, o))]),
-    { left: 'Balance due: ' + R(balance(db, o)), size: 18, bold: true, gap: 8, rule: true },
+    { left: (balance(db, o) < 0 ? 'Refund due to you: ' : 'Balance due: ') + R(Math.abs(balance(db, o))), size: 18, bold: true, gap: 8, rule: true },
     { left: bankLines(settings()).join('  -  '), gap: 10 }, { left: 'Payment reference: ' + o.no, bold: true, size: 12 }];
 }
-const invoiceText = o => [`${settings().name || ''} invoice ${o.no} (${day(o.date)})`, ...o.lines.map(l => `${l.qty} x ${l.name}: ${R(l.qty * l.price)}`), o.fee ? 'Delivery: ' + R(o.fee) : '', 'Total: ' + R(total(o)), 'Paid: ' + R(paid(db, o)), 'Balance due: ' + R(balance(db, o)), ...bankLines(settings()), 'Payment reference: ' + o.no].filter(Boolean).join('\n');
+const invoiceText = o => [`${settings().name || ''} invoice ${o.no} (${day(o.date)})`, ...o.lines.filter(l => l.qty).map(l => `${l.qty} x ${l.name}: ${R(l.qty * l.price)}`), o.fee ? 'Delivery: ' + R(o.fee) : '', 'Total: ' + R(total(o)), 'Paid: ' + R(paid(db, o)), (balance(db, o) < 0 ? 'Refund due to you: ' : 'Balance due: ') + R(Math.abs(balance(db, o))), ...bankLines(settings()), 'Payment reference: ' + o.no].filter(Boolean).join('\n');
 const sheetText = b => [`Order ${day(b.date)} - ${b.supplier}`, ...b.lines.map(l => `${l.qty} x ${l.name} @ ${R(l.cost)}`), 'Total: ' + R(buyTotal(b))].join('\n');
 const priceText = () => ['Price list ' + day(today()), ...byName('product').filter(onPriceList).map(p => `${p.name}: ${R(p.price)}`)].join('\n');
 
@@ -568,6 +587,11 @@ const actions = {
     go('buy');
   },
   deladjust: id => { if (confirm('Remove this stock entry?')) { remove(db[id]); render(); } },
+  cancelall: id => {
+    const f = $(`[data-form=cancel]`);
+    db[id].lines.forEach((l, i) => { if (f.elements['c' + i]) f.elements['c' + i].value = l.qty; });
+    f.elements.fee.value = 0;
+  },
   usestock: id => { put('order', { ...db[id], supplied: true }); render(); },
   // same rows as the PDF, so what you see is what gets sent
   preview: id => {
@@ -684,6 +708,7 @@ const actions = {
     deliver(await r.arrayBuffer(), 'Annique Sales - User Manual.pdf');
   },
   backup: async () => { if (!await deliver(dataFile(await allFiles()), `annique-backup-${today()}.json`, 'application/json')) return say('Backup NOT saved.'); local.backup = Date.now(); if (!GOOGLE_CLIENT_ID) local.dirty = false; await persist(); if (view[0] === 'today') render(); },
+  csvsummary: () => deliver(csv([['Month', 'Orders', 'Sales', 'Received', 'Refunds', 'Profit', 'Items without cost', 'Bought', 'Paid supplier'], ...monthly(db).map(x => [x.month, x.orders, x.sales, x.received, x.refunded, x.profit, x.noCost, x.bought, x.supplier])]), `summary-${today()}.csv`, 'text/csv'),
   csvorders: () => deliver(csv([['Invoice', 'Date', 'Client', 'Supply', 'Status', 'Total', 'Paid', 'Balance', 'Profit'], ...all('order').map(o => [o.no, o.date, clientName(o), o.mode, status(db, o), total(o), paid(db, o), balance(db, o), profit(o)])]), `orders-${today()}.csv`, 'text/csv'),
   csvstock: () => { const s = stock(db); deliver(csv([['Product', 'On hand', 'Promised', 'On the way', 'Reorder level', 'Cost', 'Price'], ...byName('product').map(p => [p.name, s[p.id].onHand, s[p.id].promised, s[p.id].onWay, p.reorder || 0, p.cost, p.price])]), `stock-${today()}.csv`, 'text/csv'); },
 };
@@ -718,6 +743,29 @@ const forms = {
     put('payment', { orderId: id, amount, date: d.get('date') });
     render();
   },
+  refund(f, d, id) {
+    const amount = num(d.get('amount')), credit = -balance(db, db[id]);
+    if (!(amount > 0)) return say('Type the amount refunded.');
+    if (amount > credit + 0.001) return say(`The refund due is only ${R(credit)}.`);
+    put('payment', { orderId: id, amount: -amount, date: d.get('date') });
+    render();
+  },
+  buypay(f, d, id) {
+    const amount = num(d.get('amount'));
+    if (!amount) return say('Type the amount paid.');
+    put('payment', { buyId: id, amount, date: d.get('date') });
+    render();
+  },
+  cancel(f, d, id) {
+    const o = db[id], n = o.lines.map((l, i) => Math.floor(num(d.get('c' + i))));
+    if (!n.some(Boolean) && num(d.get('fee')) === (o.fee || 0)) return say('Type how many to cancel or return.');
+    let lines;
+    try { lines = cancelLines(o, n); } catch (e) { return say(e.message); }
+    const what = o.lines.map((l, i) => n[i] ? `${n[i]} × ${l.name}` : '').filter(Boolean).join(', ') || 'delivery fee changed';
+    if (!confirm(`Cancel or return ${what}?`)) return;
+    put('order', { ...o, lines, fee: num(d.get('fee')), changes: [...(o.changes || []), { date: today(), text: `Cancelled or returned: ${what}. Reason: ${d.get('reason').trim()}` }] });
+    render();
+  },
   pick(f, d) {
     if (!d.getAll('o').length) return say('Tick at least one order.');
     go('check', ...d.getAll('o'));
@@ -745,7 +793,7 @@ const forms = {
     if (extra.length && !confirm(`More than ordered: ${extra.map(x => `${x.n} extra ${x.name}`).join(', ')}. Add the extra to stock?`)) return;
     extra.forEach(x => put('adjust', { productId: x.productId, qty: x.n, note: 'Extra received on supplier order', date: today() }));
     const lines = b.lines.map((l, i) => ({ ...l, done: done ? l.qty : Math.min(l.qty, (l.done || 0) + Math.floor(num(d.get('q' + i)))) }));
-    put('buy', { ...b, confirmed: !!d.get('confirmed'), paid: num(d.get('paid')), lines, closed: b.closed || !!d.get('closed') });
+    put('buy', { ...b, confirmed: !!d.get('confirmed'), lines, closed: b.closed || !!d.get('closed') });
     if (done) {
       const o = db[b.orderId], got = new Set(b.lines.map(l => l.productId));
       put('order', { ...o, lines: o.lines.map(l => got.has(l.productId) ? { ...l, done: l.qty } : l) });

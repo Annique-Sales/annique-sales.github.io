@@ -64,3 +64,4 @@ figure { margin: 10px 0; text-align: center; } figure img { max-width: min(300px
   .bank { border: 2px solid var(--brand); padding: 10px; margin-top: 16px; }
   .due { font-size: 18pt; font-weight: 700; }
 }
+.wide-table { overflow-x: auto; } .wide-table th, .wide-table td { white-space: nowrap; }
