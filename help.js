@@ -66,6 +66,7 @@ const HELP = [
   ['stock', 'Stock', `
     ${grid([['Word', 'Meaning'], ['On hand', 'What is physically with you'], ['Promised', 'Ordered by clients, not yet delivered'], ['On the way', 'Ordered from the supplier, not yet received'], ['Reorder at', 'Warning level, set on the product']])}
     <p>The screen shows products you hold or have ordered. Use <b>Find a product</b> to reach any other.</p>
+    <p><b>+ Item not in the product list:</b> for stock the website no longer sells that way, for example loose single units bought before a 5-pack special. Give it its own name (such as <i>Rooibos Cream - single</i>), your selling price and the opening stock, then <b>Save</b>. Leave the website link empty: the price list update then never changes it or marks it out of stock. Untick <b>Show on the client price list</b> if clients should not see it.</p>
     ${pic('stock', 'Stock screen')}
     <p><b>Opening stock:</b> your count when you started using the app, before any deliveries recorded here. Saving it again replaces the old figure.</p>
     <p><b>Adjust:</b> choose <b>Add</b>, <b>Remove</b> or <b>Counted on shelf</b>, type the quantity, pick a reason and tap <b>Adjust</b>. Use <b>Advanced client delivery</b> when you hand a client stock before their order is in the app. For a count, type what you counted; the app works out the difference.</p>

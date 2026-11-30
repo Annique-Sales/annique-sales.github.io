@@ -1,4 +1,4 @@
-const VERSION = '30 Nov 2026 (18)';
+const VERSION = '30 Nov 2026 (19)';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -179,7 +179,7 @@ const screens = {
     const s = stock(db), moves = all('adjust');
     const busy = p => p.reorder > 0 || s[p.id].onHand || s[p.id].onWay || s[p.id].promised || moves.some(a => a.productId === p.id);
     const list = byName('product');
-    return ['Stock', (list.length ? finder + '<p class="muted">Shows products you hold or have ordered. Find any other to enter its stock.</p>' : '') + list.map(p => {
+    return ['Stock', btn('+ Item not in the product list', 'go', 'For example loose single units bought before a pack special', '', 'product::stock') + (list.length ? finder + '<p class="muted">Shows products you hold or have ordered. Find any other to enter its stock.</p>' : '') + list.map(p => {
       const x = s[p.id], open = get('open-' + p.id);
       const history = moves.filter(a => a.productId === p.id).sort((a, b) => b.date.localeCompare(a.date) || b.updatedAt - a.updatedAt);
       return `<div class="card" data-stock="${esc(p.id)}" data-name="${esc(p.name.toLowerCase())}" ${busy(p) || list.length < 15 ? '' : 'data-idle hidden'}><b>${esc(p.name)}</b><div class="row"><span>On hand <b>${x.onHand}</b></span><span>Promised ${x.promised}</span><span>On the way ${x.onWay}</span><span>Reorder at ${p.reorder || 0}</span></div>
@@ -210,9 +210,9 @@ const screens = {
       <label>Logo (PNG, JPG or SVG, under 500 kB)<input type="file" name="logo" accept="image/*"></label>
       <button data-tip="Shown on invoices">Save settings</button></form>`];
   },
-  product(id) {
+  product(id, back) {
     const p = get(id) || { supplier: 'Annique' };
-    return [id ? 'Edit product' : 'New product', `<form data-form="product" data-id="${esc(id)}"><div class="card">${field('Annique website link', 'link', p.link, 'url', 'placeholder="https://annique.com/products/…"')}${btn('Get from link', 'fetchlink', 'Fill in name, code, price and picture. Needs internet')}<div class="muted" data-found></div><input type="hidden" name="image"></div>${field('Name', 'name', p.name, 'text', 'required')}${field('Product code', 'code', p.code)}${field('Supplier', 'supplier', p.supplier)}${field('Advertised price, client pays (R)', 'price', p.price, 'number', 'required')}${field('You pay supplier (R), can be filled in later', 'cost', p.cost || '', 'number')}${field('Reorder level (0 = no warning)', 'reorder', p.reorder, 'number')}<label><input type="checkbox" name="show" ${hiddenFromClients({ ...p, name: p.name || '' }) ? '' : 'checked'}> Show on the client price list</label>${id ? '' : field('Opening stock (units you have now)', 'opening', '', 'number', 'step="1"') + `<label>Photo or promo poster (optional)<input type="file" name="picture" accept="image/*,application/pdf"></label><label>It is a<select name="kind">${PICTURES.map(k => `<option>${k}</option>`).join('')}</select></label>`}<button class="primary" data-tip="Save product">Save</button></form>${id ? proofs(id) : ''}`];
+    return [id ? 'Edit product' : 'New product', `<form data-form="product" data-id="${esc(id)}" data-back="${esc(back || '')}"><div class="card">${field('Annique website link', 'link', p.link, 'url', 'placeholder="https://annique.com/products/…"')}${btn('Get from link', 'fetchlink', 'Fill in name, code, price and picture. Needs internet')}<div class="muted" data-found></div><input type="hidden" name="image"></div>${field('Name', 'name', p.name, 'text', 'required')}${field('Product code', 'code', p.code)}${field('Supplier', 'supplier', p.supplier)}${field('Advertised price, client pays (R)', 'price', p.price, 'number', 'required')}${field('You pay supplier (R), can be filled in later', 'cost', p.cost || '', 'number')}${field('Reorder level (0 = no warning)', 'reorder', p.reorder, 'number')}<label><input type="checkbox" name="show" ${hiddenFromClients({ ...p, name: p.name || '' }) ? '' : 'checked'}> Show on the client price list</label>${id ? '' : field('Opening stock (units you have now)', 'opening', '', 'number', 'step="1"') + `<label>Photo or promo poster (optional)<input type="file" name="picture" accept="image/*,application/pdf"></label><label>It is a<select name="kind">${PICTURES.map(k => `<option>${k}</option>`).join('')}</select></label>`}<button class="primary" data-tip="Save product">Save</button></form>${id ? proofs(id) : ''}`];
   },
   client(id) {
     const c = get(id); if (!c) return screens.more();
@@ -575,7 +575,7 @@ async function syncFiles(api) {
 
 // ---- actions
 const actions = {
-  go: a => { const [v, id = ''] = a.split(':'); if (v === 'edit' && !id) return newOrder(); go(v, ...(['edit', 'product', 'client', 'order', 'supply', 'drop'].includes(v) ? [id] : [])); },
+  go: a => { const [v, id = '', back] = a.split(':'); if (v === 'edit' && !id) return newOrder(); go(v, ...(['edit', 'product', 'client', 'order', 'supply', 'drop'].includes(v) ? [id] : []), ...(back ? [back] : [])); },
   addline: () => $('#lines').append($('#line').content.cloneNode(true)),
   delorder: id => { if (confirm('Delete this order?')) { remove(db[id]); go('orders'); } },
   delpay: id => { if (confirm('Remove this payment?')) { remove(db[id]); render(); } },
@@ -830,7 +830,7 @@ const forms = {
     if (num(d.get('opening'))) setOpening(p.id, Math.floor(num(d.get('opening'))));
     all('order').filter(o => o.lines.some(l => l.productId === p.id && !l.cost)).forEach(o => put('order', { ...o, lines: o.lines.map(l => l.productId === p.id && !l.cost ? { ...l, cost: p.cost } : l) }));
     if (picture) await saveDoc(p.id, kind, '', picture).catch(e => say('Product saved, picture NOT saved: ' + e.message));
-    go('more');
+    go(f.dataset.back || 'more');
   },
   client(f, d, id) { put('client', { ...db[id], name: d.get('name').trim(), phone: d.get('phone'), email: d.get('email').trim(), address: d.get('address') }); go('more'); },
   async proof(f, d, parent) {
