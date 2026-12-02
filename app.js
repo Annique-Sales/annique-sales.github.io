@@ -1,4 +1,4 @@
-const VERSION = '30 Nov 2026 (19)';
+const VERSION = '2 Dec 2026 (20)';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);

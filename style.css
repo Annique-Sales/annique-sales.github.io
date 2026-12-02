@@ -46,12 +46,16 @@ figure { margin: 10px 0; text-align: center; } figure img { max-width: min(300px
   nav { top: 0; right: auto; width: 150px; flex-direction: column; justify-content: flex-start; border-right: 1px solid var(--line); }
   nav button { flex: 0; text-align: left; }
   nav button[aria-current] { border-top: 0; border-left: 3px solid var(--brand); }
+  #msg { left: 166px; }
 }
 @media (hover: hover) {
   [data-tip] { position: relative; }
-  [data-tip]::after { content: attr(data-tip); position: absolute; left: 0; top: 105%; width: max-content; max-width: 240px; background: #1d1b1c; color: #fff; font-size: .8rem; font-weight: 400; text-align: left; padding: 5px 8px; border-radius: 4px; opacity: 0; visibility: hidden; pointer-events: none; z-index: 4; }
-  [data-tip]:hover::after, [data-tip]:focus-visible::after { opacity: 1; visibility: visible; transition: opacity 0s .4s, visibility 0s .4s; }
+  [data-tip]::after { content: attr(data-tip); position: absolute; left: 0; top: 105%; width: max-content; max-width: 240px; background: #1d1b1c; color: #fff; font-size: .8rem; font-weight: 400; text-align: left; padding: 5px 8px; border-radius: 4px; display: none; pointer-events: none; z-index: 4; }
+  /* Tips take no space until shown (so wide screens never scroll sideways); shown after 0.4 s. */
+  [data-tip]:hover::after, [data-tip]:focus-visible::after { display: block; animation: tip 0s .4s both; }
+  @keyframes tip { from { visibility: hidden; } to { visibility: visible; } }
   nav [data-tip]::after { left: 100%; top: 0; }
+  .card [data-tip]:last-child::after { left: auto; right: 0; } /* buttons at the right edge of a wide card open their tip leftwards */
 }
 @media print {
   @page { size: A4; margin: 15mm; }
@@ -65,3 +69,11 @@ figure { margin: 10px 0; text-align: center; } figure img { max-width: min(300px
   .due { font-size: 18pt; font-weight: 700; }
 }
 .wide-table { overflow-x: auto; } .wide-table th, .wide-table td { white-space: nowrap; }
+/* v20: wide screens (iPad landscape, Mac, PC) use the width: one card per row, form fields side by side in columns. */
+@media (min-width: 1000px) {
+  main { max-width: 1600px; padding: 20px 28px; }
+  main > form { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); column-gap: 16px; align-items: end; }
+  main > form > :not(label), main > form > label:has(> input[type=checkbox]) { grid-column: 1 / -1; }
+  main > form > button { justify-self: start; }
+  dialog { width: min(1000px, 100% - 32px); }
+}
